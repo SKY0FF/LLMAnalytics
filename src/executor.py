@@ -24,39 +24,44 @@ def execute_query(parsed_query: dict) -> dict:
     if filters.get("shift"):
         df = df[df["shift"].isin(filters["shift"])]
 
-    # 2. Логика периода (если ищем простои, берем все смены, чтобы не пропустить старый инцидент)
-    if "downtime" in metrics and len(metrics) == 1:
-        # Если просят только простои, не ограничиваем по времени (берем всю неделю)
-        pass
+    # 2. Фильтр по конкретной дате (НОВОЕ)
+    exact_date = parsed_query.get("exact_date")
+    if exact_date:
+        # Приводим дату в df к строке и сравниваем
+        df["date_str"] = df["date"].astype(str)
+        df = df[df["date_str"] == exact_date]
     else:
-        # Иначе берем последние N смен
-        period_shifts = parsed_query.get("period_shifts", 5)
-        unique_shifts = df[['date', 'shift']].drop_duplicates().sort_values(by=['date', 'shift'])
-        last_shifts = unique_shifts.tail(period_shifts)
-        df = pd.merge(df, last_shifts, on=['date', 'shift'])
+        # 3. Иначе берем последние N смен (если это не запрос только про простои)
+        if "downtime" in metrics and len(metrics) == 1:
+            pass # Для простоев берем всю базу
+        else:
+            period_shifts = parsed_query.get("period_shifts", 5)
+            unique_shifts = df[['date', 'shift']].drop_duplicates().sort_values(by=['date', 'shift'])
+            last_shifts = unique_shifts.tail(period_shifts)
+            df = pd.merge(df, last_shifts, on=['date', 'shift'])
 
-    # 3. Умная сортировка
+    # 4. Умная сортировка
     if "downtime" in metrics and "plan" not in metrics:
-        # Если просят простои, сортируем по минутам простоя
         df = df.sort_values(by="downtime_min", ascending=False)
-        # И оставляем только те смены, где простой был больше 0
         df = df[df["downtime_min"] > 0]
     elif "plan" in metrics:
-        # Если просят план/факт, сортируем по худшему отклонению
         df = df.sort_values(by="deviation")
     elif "defect_share" in metrics:
-        # Если просят брак, сортируем по браку
         df = df.sort_values(by="defect_share", ascending=False)
 
-    # 4. Топ-N
+    # 5. Топ-N
     if filters.get("top_n"):
         df = df.head(filters["top_n"])
 
-    # 5. Данные для графика
+    # 6. Данные для графика
     chart_data = df.groupby(['date', 'shift']).agg(
         plan=("plan", "sum"),
         output=("output", "sum")
     ).reset_index()
+
+    # Удаляем временную колонку date_str, если она есть
+    if "date_str" in df.columns:
+        df = df.drop(columns=["date_str"])
 
     return {
         "table": df,

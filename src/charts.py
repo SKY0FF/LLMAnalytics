@@ -1,5 +1,6 @@
 import plotly.express as px
 import plotly.graph_objects as go
+import pandas as pd
 
 
 def create_shift_chart(chart_data):
@@ -10,8 +11,9 @@ def create_shift_chart(chart_data):
     if chart_data.empty:
         return None
 
-    # Создаем текстовую метку для оси X (например, "12.12 Смена 2")
-    chart_data['label'] = chart_data['date'].astype(str) + ' Смена ' + chart_data['shift'].astype(str)
+    # Форматируем дату из '2026-12-12' в '12.12.2026'
+    chart_data['date_str'] = pd.to_datetime(chart_data['date']).dt.strftime('%d.%m.%Y')
+    chart_data['label'] = chart_data['date_str'] + ' Смена ' + chart_data['shift'].astype(str)
 
     fig = go.Figure()
 
@@ -54,8 +56,9 @@ def create_hourly_chart(hourly_data, section_filter=None):
     # поэтому этот фильтр больше для красоты демо)
 
     # Создаем временную метку (склеиваем дату и час)
-    hourly_data['time_label'] = hourly_data['date'].astype(str) + ' Смена ' + hourly_data['shift'].astype(
-        str) + ' Час ' + hourly_data['hour'].astype(str)
+    hourly_data['date_str'] = pd.to_datetime(hourly_data['date']).dt.strftime('%d.%m')
+    hourly_data['time_label'] = hourly_data['date_str'] + ' См.' + hourly_data['shift'].astype(str) + ' Ч.' + \
+                                hourly_data['hour'].astype(str)
 
     fig = go.Figure()
 

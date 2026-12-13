@@ -78,6 +78,8 @@ if prompt := st.chat_input("Например: Покажи, где выпуск 
 
                         # Форматируем проценты для красоты
                         display_df = table.copy()
+                        # Красиво форматируем дату
+                        display_df["date"] = pd.to_datetime(display_df["date"]).dt.strftime('%d.%m.%Y')
                         display_df["deviation"] = (display_df["deviation"] * 100).round(1).astype(str) + "%"
                         display_df["defect_share"] = (display_df["defect_share"] * 100).round(1).astype(str) + "%"
 
@@ -129,7 +131,7 @@ if prompt := st.chat_input("Например: Покажи, где выпуск 
 
                         # Сохраняем ответ в историю
                         st.session_state.messages.append(
-                            {"role": "assistant", "content": f"{report_text}\n\n*(Таблица и графики сгенерированы)*"})
+                            {"role": "assistant", "content": f"{report_text.strip()}\n\n*(Таблица и графики сгенерированы)*"})
 
             except Exception as e:
                 st.error(f"Произошла ошибка: {e}")
