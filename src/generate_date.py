@@ -2,7 +2,12 @@ import numpy as np
 import pandas as pd
 from datetime import date, timedelta
 import os
-os.makedirs("data", exist_ok=True)
+import pathlib
+
+# Создаем папку data, если ее нет
+BASE_DIR = pathlib.Path(__file__).parent.parent
+data_dir = BASE_DIR / "data"
+data_dir.mkdir(parents=True, exist_ok=True)
 
 rng = np.random.default_rng(52)     # сид случайной генерации
 

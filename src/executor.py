@@ -1,8 +1,9 @@
 import pandas as pd
 import pathlib
 
-# Определяем путь к папке data
-data_dir = pathlib.Path(__file__).parent.parent / "data"
+# Определяем базовую директорию проекта
+BASE_DIR = pathlib.Path(__file__).parent.parent
+data_dir = BASE_DIR / "data"
 
 
 def load_data():

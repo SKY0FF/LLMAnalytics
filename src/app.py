@@ -2,14 +2,20 @@ import streamlit as st
 import pandas as pd
 import os
 import subprocess
+import pathlib
 
-# Проверяем, есть ли файлы данных. Если нет (например, при первом запуске на сервере), генерируем их.
-data_path = os.path.join(os.path.dirname(__file__), '..', 'data', 'fact_hourly.parquet')
+# Определяем базовую директорию проекта (LLMAnalytics)
+BASE_DIR = pathlib.Path(__file__).parent.parent
+data_path = BASE_DIR / "data" / "fact_hourly.parquet"
+
+# Проверяем, есть ли файлы данных. Если нет — генерируем их.
 if not os.path.exists(data_path):
     with st.spinner("Первый запуск: генерация тестовых данных..."):
-        subprocess.run(["python", os.path.join(os.path.dirname(__file__), "generate_date.py")])
+        # Запускаем скрипт генерации, передавая ему полный путь
+        gen_script = BASE_DIR / "src" / "generate_date.py"
+        subprocess.run(["python", str(gen_script)], check=True)
 
-# Импортируем наши модули
+# Импортируем наши модули (они подхватят BASE_DIR)
 from parser import parse_user_query
 from executor import execute_query, load_data
 from charts import create_shift_chart, create_hourly_chart
