@@ -55,7 +55,7 @@ def apply_scenario(df, mask, output_factor=None, defect_share=None,
 # ___Сценарий 1: простой S-102 в смене 3, 45 мин, падение выпуска ~22%, брак 14-18%__
 # Берём конкретный день (например, 4-й) и смену 3
 mask = (
-    (df["date"] == start + timedelta(days=3)) &
+    (df["date"] == start + timedelta(days=6)) &
     (df["shift"] == 3) &
     (df["machine"] == "S-102")
 )
@@ -65,18 +65,18 @@ df.loc[mask & (df["hour"] == 4), "downtime_reason"] = "сбой подачи м�
 # Падение выпуска на 22% по всему станку в эту смену
 df = apply_scenario(df, mask, output_factor=0.78)
 # Брак 14-18% на линии А (все станки участка А в эту смену)
-mask_a = (df["date"] == start + timedelta(days=3)) & (df["shift"] == 3) & (df["section"] == "А")
+mask_a = (df["date"] == start + timedelta(days=6)) & (df["shift"] == 3) & (df["section"] == "А")
 df = apply_scenario(df, mask_a, defect_share=0.16)
 
 
 # --- Сценарий 2: смена 2, участок А — отставание −28%, брак 16% ---
-mask = (df["date"] == start + timedelta(days=2)) & (df["shift"] == 2) & (df["section"] == "А")
+mask = (df["date"] == start + timedelta(days=5)) & (df["shift"] == 2) & (df["section"] == "А")
 df = apply_scenario(df, mask, output_factor=0.72, defect_share=0.16)
 
 
 # --- Сценарий 3: смена 4 (это 1-я смена след. дня), участок Б — −23%, брак 13% ---
 # Внимание: у нас 3 смены. "Смена 4" из ТЗ трактуем как 1-ю смену следующего дня.
-mask = (df["date"] == start + timedelta(days=3)) & (df["shift"] == 1) & (df["section"] == "Б")
+mask = (df["date"] == start + timedelta(days=6)) & (df["shift"] == 1) & (df["section"] == "Б")
 df = apply_scenario(df, mask, output_factor=0.77, defect_share=0.13)
 
 

@@ -4,3 +4,5 @@ pyarrow
 openai
 pydantic
 python-dotenv
+plotly
+streamlit
