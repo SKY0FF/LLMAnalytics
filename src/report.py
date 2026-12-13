@@ -11,7 +11,7 @@ client = OpenAI(
 )
 
 
-def generate_text_report(table_data: pd.DataFrame) -> str:
+def generate_text_report(table_data: pd.DataFrame, metrics: list) -> str:
     """
     Генерирует текстовый вывод на основе уже готовой таблицы.
     Если LLM недоступна, использует запасной шаблон.
@@ -19,27 +19,31 @@ def generate_text_report(table_data: pd.DataFrame) -> str:
     if table_data.empty:
         return "Нет данных для анализа за выбранный период."
 
-    # Берем топ-3 худшие смены для текста
+    # Берем топ-3 строки для текста
     top_problems = table_data.head(3).copy()
 
     # Готовим данные для промпта (переводим в текст)
     problems_text = ""
     for _, row in top_problems.iterrows():
-        problems_text += (
-            f"Дата: {row['date']}, Смена: {row['shift']}, Участок: {row['section']}. "
-            f"План: {row['plan']}, Факт: {row['output']}, "
-            f"Отклонение: {row['deviation'] * 100:.1f}%, "
-            f"Доля брака: {row['defect_share'] * 100:.1f}%.\n"
-        )
+        text = f"Дата: {row['date']}, Смена: {row['shift']}, Участок: {row['section']}. "
+        if "plan" in metrics:
+            text += f"План: {row['plan']}, Факт: {row['output']}, Отклонение: {row['deviation'] * 100:.1f}%. "
+        if "defect_share" in metrics:
+            text += f"Брак: {row['defect_share'] * 100:.1f}%. "
+        if "downtime" in metrics:
+            text += f"Простои: {row['downtime_min']} мин. "
+        problems_text += text + "\n"
 
     system_prompt = """Ты — аналитик производственного цеха. 
 Твоя задача: на основе предоставленных цифр написать краткий текстовый отчет (3-4 предложения).
-Выдели наибольшее отставание и укажи, где самый высокий процент брака.
+В зависимости от того, какие метрики запросил пользователь, сделай акцент именно на них.
+Если в данных есть простои (downtime), обязательно упомяни их.
+Выдели наибольшее отставание или самый большой простой.
 Предложи 1-2 краткие рекомендации (например, проверить станок, перераспределить заказы).
 Пиши деловым, но понятным языком. Не выдумывай цифры, используй только те, что даны.
 """
 
-    user_prompt = f"Вот данные по проблемным сменам:\n{problems_text}\nНапиши отчет."
+    user_prompt = f"Пользователь запросил метрики: {metrics}.\nВот данные:\n{problems_text}\nНапиши отчет."
 
     try:
         response = client.chat.completions.create(

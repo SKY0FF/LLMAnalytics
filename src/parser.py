@@ -81,6 +81,9 @@ def parse_user_query(user_text: str) -> dict:
 
         # Валидация через Pydantic (чтобы отсеять галлюцинации)
         validated = ParsedQuery(**parsed)
+        # Если метрики пустые или это просто "output" без фильтров, считаем, что это бред
+        if not validated.metrics or (len(validated.metrics) == 1 and validated.metrics[0] == "output" and not validated.filters.shift and not validated.filters.section):
+             return None
         return validated.model_dump()
 
     except Exception as e:

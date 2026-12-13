@@ -11,12 +11,11 @@ def load_data():
     hourly = pd.read_parquet(data_dir / "mart_hourly.parquet")
     return shift_section, hourly
 
-
 def execute_query(parsed_query: dict) -> dict:
     shift_section, hourly = load_data()
-
     df = shift_section.copy()
     filters = parsed_query.get("filters", {})
+    metrics = parsed_query.get("metrics", [])
 
     # 1. Применяем фильтры
     if filters.get("section"):
@@ -24,20 +23,31 @@ def execute_query(parsed_query: dict) -> dict:
     if filters.get("shift"):
         df = df[df["shift"].isin(filters["shift"])]
 
-    # 2. Берем последние N смен
-    period_shifts = parsed_query.get("period_shifts", 5)
-    unique_shifts = df[['date', 'shift']].drop_duplicates().sort_values(by=['date', 'shift'])
+    # 2. Логика периода (если ищем простои, берем все смены, чтобы не пропустить старый инцидент)
+    if "downtime" in metrics and len(metrics) == 1:
+        # Если просят только простои, не ограничиваем по времени (берем всю неделю)
+        pass
+    else:
+        # Иначе берем последние N смен
+        period_shifts = parsed_query.get("period_shifts", 5)
+        unique_shifts = df[['date', 'shift']].drop_duplicates().sort_values(by=['date', 'shift'])
+        last_shifts = unique_shifts.tail(period_shifts)
+        df = pd.merge(df, last_shifts, on=['date', 'shift'])
 
-    last_shifts = unique_shifts.tail(period_shifts)
-
-    df = pd.merge(df, last_shifts, on=['date', 'shift'])
-
-    # 3. Сортировка
-    if "plan" in parsed_query.get("metrics", []):
-        # Сортируем так, чтобы самое сильное отставание (самый отрицательный deviation) было сверху
+    # 3. Умная сортировка
+    if "downtime" in metrics and "plan" not in metrics:
+        # Если просят простои, сортируем по минутам простоя
+        df = df.sort_values(by="downtime_min", ascending=False)
+        # И оставляем только те смены, где простой был больше 0
+        df = df[df["downtime_min"] > 0]
+    elif "plan" in metrics:
+        # Если просят план/факт, сортируем по худшему отклонению
         df = df.sort_values(by="deviation")
+    elif "defect_share" in metrics:
+        # Если просят брак, сортируем по браку
+        df = df.sort_values(by="defect_share", ascending=False)
 
-        # 4. Топ-N
+    # 4. Топ-N
     if filters.get("top_n"):
         df = df.head(filters["top_n"])
 
