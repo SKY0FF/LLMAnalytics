@@ -1,13 +1,23 @@
 import os
+import streamlit as st
 from dotenv import load_dotenv
 from openai import OpenAI
 import pandas as pd
 
+# Сначала пытаемся загрузить локальный .env (для работы на компьютере)
 load_dotenv()
+
+# Если мы на Streamlit Cloud, берем ключ из Secrets
+api_key = os.getenv("GROQ_API_KEY")
+if not api_key:
+    try:
+        api_key = st.secrets["GROQ_API_KEY"]
+    except Exception:
+        pass
 
 client = OpenAI(
     base_url="https://api.groq.com/openai/v1",
-    api_key=os.getenv("GROQ_API_KEY")
+    api_key=api_key
 )
 
 

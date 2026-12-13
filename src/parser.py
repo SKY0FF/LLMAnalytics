@@ -1,17 +1,25 @@
 import os
 import json
 from dotenv import load_dotenv
+import streamlit as st
 from openai import OpenAI
 from pydantic import BaseModel, Field
 from typing import List, Optional, Literal
 
-# Загружаем ключ из .env
+# Сначала пытаемся загрузить локальный .env (для работы на компьютере)
 load_dotenv()
 
-# Инициализируем клиент Groq (совместим с OpenAI SDK)
+# Если мы на Streamlit Cloud, берем ключ из Secrets
+api_key = os.getenv("GROQ_API_KEY")
+if not api_key:
+    try:
+        api_key = st.secrets["GROQ_API_KEY"]
+    except Exception:
+        pass
+
 client = OpenAI(
     base_url="https://api.groq.com/openai/v1",
-    api_key=os.getenv("GROQ_API_KEY")
+    api_key=api_key
 )
 
 
