@@ -3,17 +3,16 @@ import pandas as pd
 import os
 import subprocess
 import pathlib
+from generate_date import generate_data
 
-# Определяем базовую директорию проекта (LLMAnalytics)
+# Определяем пути
 BASE_DIR = pathlib.Path(__file__).parent.parent
 data_path = BASE_DIR / "data" / "fact_hourly.parquet"
 
-# Проверяем, есть ли файлы данных. Если нет — генерируем их.
+# Проверяем, есть ли файлы. Если нет — генерируем.
 if not os.path.exists(data_path):
     with st.spinner("Первый запуск: генерация тестовых данных..."):
-        # Запускаем скрипт генерации, передавая ему полный путь
-        gen_script = BASE_DIR / "src" / "generate_date.py"
-        subprocess.run(["python", str(gen_script)], check=True)
+        generate_data()
 
 # Импортируем наши модули (они подхватят BASE_DIR)
 from parser import parse_user_query

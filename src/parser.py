@@ -89,9 +89,15 @@ def parse_user_query(user_text: str) -> dict:
 
         # Валидация через Pydantic (чтобы отсеять галлюцинации)
         validated = ParsedQuery(**parsed)
-        # Если метрики пустые или это просто "output" без фильтров, считаем, что это бред
-        if not validated.metrics or (len(validated.metrics) == 1 and validated.metrics[0] == "output" and not validated.filters.shift and not validated.filters.section):
-             return None
+        # Если метрики не указаны, но есть период или фильтры — ставим дефолтные (План, Факт, Брак)
+        if not validated.metrics:
+            validated.metrics = ["plan", "defect_share"]
+
+        # Защита от полного бреда (если метрики вообще нет и фильтров нет, и запрос короткий)
+        if len(user_text.split()) <= 2 and not validated.metrics and not validated.filters.shift:
+            return None
+
+        return validated.model_dump()
         return validated.model_dump()
 
     except Exception as e:
