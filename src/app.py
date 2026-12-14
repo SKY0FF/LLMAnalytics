@@ -1,41 +1,43 @@
 import streamlit as st
 import pandas as pd
-import os
-import pathlib
+from pathlib import Path
 from generate_date import generate_data
-
-# Определяем пути
-BASE_DIR = pathlib.Path(__file__).parent.parent
-data_path = BASE_DIR / "data" / "fact_hourly.parquet"
-
-# Проверяем, есть ли файлы. Если нет — генерируем.
-if not os.path.exists(data_path):
-    with st.spinner("Первый запуск: генерация тестовых данных..."):
-        generate_data()
-
 from parser import parse_user_query
 from executor import execute_query, load_data
 from charts import create_shift_chart, create_hourly_chart
 from report import generate_text_report
 
-# Настраиваем страницу
-st.set_page_config(page_title="LLM BI Аналитик", layout="wide")
+# определяем пути
+BASE_DIR = Path(__file__).parent.parent
+data_path = BASE_DIR / "data" / "fact_hourly.parquet"
+
+# проверка файлов дата
+if not data_path.exists():
+    with st.spinner("Первый запуск: генерация тестовых данных..."):
+        generate_data()
+
+# вспомогательная функция округления
+def pct(series: pd.Series) -> pd.Series:
+    return (series * 100).round(1).astype(str) + "%"
+
+# настройка страницы
+st.set_page_config(page_title="LLM BI Аналитика", layout="wide")
 
 st.title("🏭 Интеллектуальная BI-система цеха")
-st.markdown("Задайте вопрос по работе участка на естественном языке.")
+st.markdown("Задайте вопрос по работе участка.")
 
-# Инициализируем историю чата и хранилище для последнего результата
+# инициализация истории чата и хранилище для последнего результата
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "last_result" not in st.session_state:
     st.session_state.last_result = None
 
-# Отображаем историю чата
+# отображение истории чата
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
-# Поле ввода (сбор данных)
+# поле ввода
 if prompt := st.chat_input("Например: Покажи, где выпуск отстаёт от плана и какой там брак за последние 5 смен"):
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
@@ -52,28 +54,22 @@ if prompt := st.chat_input("Например: Покажи, где выпуск 
                     result = execute_query(parsed)
                     table = result["table"]
                     chart_data = result["chart"]
-
                     if table.empty:
                         st.warning("По вашему запросу данных не найдено.")
-                        st.session_state.last_result = None  # Сбрасываем панель, если пусто
+                        st.session_state.last_result = None  # сбрасывание панели если пусто
                     else:
-                        # Генерируем отчет
+                        # генерация отчета
                         report_metrics = parsed.get("metrics", [])
-                        if not report_metrics or set(report_metrics).issubset({"output"}):
-                            report_metrics = ["plan", "defect_share", "downtime"]
                         report_text = generate_text_report(table, report_metrics)
-
-                        # Сохраняем результат в сессию, чтобы он не пропадал
+                        #сохранение результата в сессию
                         st.session_state.last_result = {
                             "table": table,
                             "chart_data": chart_data,
                             "report_text": report_text,
                             "metrics": parsed.get("metrics", [])
                         }
-
                         st.markdown("### 📝 Краткий отчет")
                         st.info(report_text)
-
                         st.session_state.messages.append(
                             {"role": "assistant",
                              "content": f"{report_text.strip()}\n\n*(Таблица и графики отрисованы ниже)*"}
@@ -82,10 +78,7 @@ if prompt := st.chat_input("Например: Покажи, где выпуск 
             except Exception as e:
                 st.error(f"Произошла ошибка: {e}")
 
-# ==============================================================
-# БЛОК ОТРИСОВКИ ПАНЕЛИ (ВНЕ if prompt)
-# Он будет выполняться всегда, если есть сохраненные данные
-# ==============================================================
+# панель ниже живёт вне `if prompt` и отрисовывается при сохранённом результате.
 if st.session_state.last_result is not None:
     st.markdown("---")  # Разделитель
 
@@ -100,8 +93,8 @@ if st.session_state.last_result is not None:
     # Делаем копию таблицы для выгрузки
     export_df = table.copy()
     # Округляем и делаем проценты
-    export_df["deviation"] = (export_df["deviation"] * 100).round(1).astype(str) + "%"
-    export_df["defect_share"] = (export_df["defect_share"] * 100).round(1).astype(str) + "%"
+    export_df["deviation"] = pct(export_df["deviation"])
+    export_df["defect_share"] = pct(export_df["defect_share"])
     # Переименовываем колонки на русские
     export_df = export_df.rename(columns={
         "date": "Дата", "shift": "Смена", "section": "Участок",
@@ -121,8 +114,8 @@ if st.session_state.last_result is not None:
     # 2. Таблица
     display_df = table.copy()
     display_df["date"] = pd.to_datetime(display_df["date"]).dt.strftime('%d.%m.%Y')
-    display_df["deviation"] = (display_df["deviation"] * 100).round(1).astype(str) + "%"
-    display_df["defect_share"] = (display_df["defect_share"] * 100).round(1).astype(str) + "%"
+    display_df["deviation"] = pct(display_df["deviation"])
+    display_df["defect_share"] = pct(display_df["defect_share"])
 
     display_df = display_df.rename(columns={
         "date": "Дата", "shift": "Смена", "section": "Участок",
@@ -146,7 +139,7 @@ if st.session_state.last_result is not None:
     with col1:
         fig1 = create_shift_chart(chart_data)
         if fig1:
-            st.plotly_chart(fig1, use_container_width=True)
+            st.plotly_chart(fig1)
 
     with col2:
         hourly_data = load_data()[1]
@@ -158,4 +151,4 @@ if st.session_state.last_result is not None:
             ]
         fig2 = create_hourly_chart(hourly_filtered)
         if fig2:
-            st.plotly_chart(fig2, use_container_width=True)
+            st.plotly_chart(fig2)

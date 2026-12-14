@@ -4,10 +4,8 @@ from dotenv import load_dotenv
 from openai import OpenAI
 import pandas as pd
 
-# Сначала пытаемся загрузить локальный .env (для работы на компьютере)
 load_dotenv()
 
-# Если мы на Streamlit Cloud, берем ключ из Secrets
 api_key = os.getenv("GROQ_API_KEY")
 if not api_key:
     try:
@@ -29,10 +27,10 @@ def generate_text_report(table_data: pd.DataFrame, metrics: list) -> str:
     if table_data.empty:
         return "Нет данных для анализа за выбранный период."
 
-    # Берем топ-3 строки для текста
+    # топ3 строки для текста
     top_problems = table_data.head(3).copy()
 
-    # Готовим данные для промпта (переводим в текст)
+    # данные для промпта
     problems_text = ""
     for _, row in top_problems.iterrows():
         text = f"Дата: {row['date']}, Смена: {row['shift']}, Участок: {row['section']}. "
@@ -62,13 +60,13 @@ def generate_text_report(table_data: pd.DataFrame, metrics: list) -> str:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
             ],
-            temperature=0.3  # Чуть больше творчества для текста
+            temperature=0.3  # чуть больше творчества для текста
         )
         return response.choices[0].message.content.strip()
 
     except Exception as e:
-        print(f"Ошибка LLM при генерации отчета: {e}")
-        # ЗАПАСНОЙ ВАРИАНТ (если API упал, демо не ломается)
+        st.error(f"Ошибка LLM при генерации отчета: {e}")
+        # 2 вариант если апишка упала
         worst_row = top_problems.iloc[0]
         fallback_text = (
             f"Наибольшее отставание зафиксировано {worst_row['date']} в смене {worst_row['shift']} "
@@ -80,18 +78,17 @@ def generate_text_report(table_data: pd.DataFrame, metrics: list) -> str:
 
 
 if __name__ == "__main__":
-    # Тестируем на данных из исполнителя
+    # Тест на данных из исполнителя
     from executor import execute_query
     from parser import parse_user_query
 
     test_query = "Покажи, где выпуск сильно отстаёт от плана и какой там процент брака за последние 5 смен"
 
-    # 1. Парсим
+
     parsed = parse_user_query(test_query)
-    # 2. Исполняем (получаем таблицу)
+
     result = execute_query(parsed)
 
-    # 3. Генерируем текст
     print("\n=== ТЕКСТОВЫЙ ОТЧЕТ ===")
-    report = generate_text_report(result["table"])
+    report = generate_text_report(result["table"], parsed["metrics"])
     print(report)

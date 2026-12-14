@@ -1,4 +1,3 @@
-import plotly.express as px
 import plotly.graph_objects as go
 import pandas as pd
 
@@ -11,13 +10,13 @@ def create_shift_chart(chart_data):
     if chart_data.empty:
         return None
 
-    # Форматируем дату из '2026-12-12' в '12.12.2026'
+    # формат даты 2026-12-12 в 12.12.2026
     chart_data['date_str'] = pd.to_datetime(chart_data['date']).dt.strftime('%d.%m.%Y')
     chart_data['label'] = chart_data['date_str'] + ' Смена ' + chart_data['shift'].astype(str)
 
     fig = go.Figure()
 
-    # Добавляем столбцы для плана
+    # столбцы для плана
     fig.add_trace(go.Bar(
         x=chart_data['label'],
         y=chart_data['plan'],
@@ -25,7 +24,7 @@ def create_shift_chart(chart_data):
         marker_color='lightgrey'
     ))
 
-    # Добавляем столбцы для факта
+    # столбцы для факта
     fig.add_trace(go.Bar(
         x=chart_data['label'],
         y=chart_data['output'],
@@ -35,7 +34,7 @@ def create_shift_chart(chart_data):
 
     fig.update_layout(
         title="План / Факт по сменам",
-        barmode='group',  # Столбцы рядом друг с другом
+        barmode='group',  # столбцы рядом друг с другом
         xaxis_title="Смена",
         yaxis_title="Выпуск (шт)",
         template="plotly_white"
@@ -51,18 +50,14 @@ def create_hourly_chart(hourly_data, section_filter=None):
     if hourly_data.empty:
         return None
 
-    # Если выбран конкретный участок, фильтруем данные
-    # (в нашей витрине hourly данные уже просуммированы по всем участкам,
-    # поэтому этот фильтр больше для красоты демо)
-
-    # Создаем временную метку (склеиваем дату и час)
+    # создание временной метки
     hourly_data['date_str'] = pd.to_datetime(hourly_data['date']).dt.strftime('%d.%m')
     hourly_data['time_label'] = hourly_data['date_str'] + ' См.' + hourly_data['shift'].astype(str) + ' Ч.' + \
                                 hourly_data['hour'].astype(str)
 
     fig = go.Figure()
 
-    # 1. Линия плана (серая пунктирная)
+    # 1 линия плана (серая пунктирная)
     fig.add_trace(go.Scatter(
         x=hourly_data['time_label'],
         y=hourly_data['plan'],
@@ -71,7 +66,7 @@ def create_hourly_chart(hourly_data, section_filter=None):
         line=dict(color='grey', width=1, dash='dash')
     ))
 
-    # 2. Линия факта (синяя)
+    # 2 линия факта (синяя)
     fig.add_trace(go.Scatter(
         x=hourly_data['time_label'],
         y=hourly_data['output'],
@@ -80,7 +75,7 @@ def create_hourly_chart(hourly_data, section_filter=None):
         line=dict(color='steelblue', width=2)
     ))
 
-    # 3. Маркеры простоев (красные точки)
+    # 3 маркеры простоев (красные точки)
     downtimes = hourly_data[hourly_data['downtime_min'] > 0]
     if not downtimes.empty:
         fig.add_trace(go.Scatter(
@@ -89,7 +84,7 @@ def create_hourly_chart(hourly_data, section_filter=None):
             mode='markers',
             name='Простой',
             marker=dict(color='red', size=10, symbol='x'),
-            text="Простой: " + downtimes['downtime_min'].astype(str) + " мин",
+            text=downtimes['downtime_min'].apply(lambda m: f"Простой: {m} мин"),
             hoverinfo='text'
         ))
 
@@ -98,6 +93,6 @@ def create_hourly_chart(hourly_data, section_filter=None):
         xaxis_title="Время",
         yaxis_title="Выпуск (шт)",
         template="plotly_white",
-        xaxis=dict(showticklabels=False)  # Прячем подписи оси X, чтобы не было каши
+        xaxis=dict(showticklabels=False)
     )
     return fig

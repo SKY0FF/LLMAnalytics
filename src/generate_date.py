@@ -1,13 +1,12 @@
 import numpy as np
 import pandas as pd
 from datetime import date, timedelta
-import os
 import pathlib
 
 
 def generate_data():
     """Генерирует данные и сохраняет их в папку data."""
-    # Определяем базовую директорию (корень проекта)
+    # определяем пути
     BASE_DIR = pathlib.Path(__file__).parent.parent
     data_dir = BASE_DIR / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -38,14 +37,13 @@ def generate_data():
                                      "downtime_min", "downtime_reason"])
 
     def apply_scenario(df, mask, output_factor=None, defect_share=None):
-        idx = df[mask].index
         if output_factor is not None:
-            df.loc[idx, "output"] = (df.loc[idx, "output"] * output_factor).astype(int)
+            df.loc[mask, "output"] = (df.loc[mask, "output"] * output_factor).astype(int)
         if defect_share is not None:
-            df.loc[idx, "defect"] = (df.loc[idx, "output"] * defect_share).astype(int)
+            df.loc[mask, "defect"] = (df.loc[mask, "output"] * defect_share).astype(int)
         return df
 
-    # Сценарий 1
+    # сценарий 1
     mask = (df["date"] == start + timedelta(days=6)) & (df["shift"] == 3) & (df["machine"] == "S-102")
     df.loc[mask & (df["hour"] == 4), "downtime_min"] = 45
     df.loc[mask & (df["hour"] == 4), "downtime_reason"] = "сбой подачи материала"
@@ -53,15 +51,15 @@ def generate_data():
     mask_a = (df["date"] == start + timedelta(days=6)) & (df["shift"] == 3) & (df["section"] == "А")
     df = apply_scenario(df, mask_a, defect_share=0.16)
 
-    # Сценарий 2
+    # сценарий 2
     mask = (df["date"] == start + timedelta(days=5)) & (df["shift"] == 2) & (df["section"] == "А")
     df = apply_scenario(df, mask, output_factor=0.72, defect_share=0.16)
 
-    # Сценарий 3
+    # сценарий 3
     mask = (df["date"] == start + timedelta(days=6)) & (df["shift"] == 1) & (df["section"] == "Б")
     df = apply_scenario(df, mask, output_factor=0.77, defect_share=0.13)
 
-    # Сценарий 4
+    # сценарий 4
     extra_downtimes = [
         (start + timedelta(days=1), 2, "S-201", 40, "переналадка"),
         (start + timedelta(days=4), 3, "S-103", 55, "остановка конвейера"),
@@ -72,7 +70,7 @@ def generate_data():
         df.loc[m, "downtime_min"] = mins
         df.loc[m, "downtime_reason"] = rsn
 
-    # Витрина 1
+    # витрина 1
     shift_section = df.groupby(["date", "shift", "section"]).agg(
         plan=("plan", "sum"), output=("output", "sum"),
         defect=("defect", "sum"), downtime_min=("downtime_min", "sum")
@@ -80,13 +78,13 @@ def generate_data():
     shift_section["defect_share"] = shift_section["defect"] / (shift_section["output"] + shift_section["defect"])
     shift_section["deviation"] = (shift_section["output"] - shift_section["plan"]) / shift_section["plan"]
 
-    # Витрина 2
+    # витрина 2
     hourly = df.groupby(["date", "shift", "hour"]).agg(
         plan=("plan", "sum"), output=("output", "sum"),
         defect=("defect", "sum"), downtime_min=("downtime_min", "sum")
     ).reset_index()
 
-    # Сохраняем
+    # сохранение
     df.to_parquet(data_dir / "fact_hourly.parquet", index=False)
     shift_section.to_parquet(data_dir / "mart_shift_section.parquet", index=False)
     hourly.to_parquet(data_dir / "mart_hourly.parquet", index=False)

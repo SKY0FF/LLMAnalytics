@@ -6,10 +6,8 @@ from openai import OpenAI
 from pydantic import BaseModel, Field
 from typing import List, Optional, Literal
 
-# Сначала пытаемся загрузить локальный .env (для работы на компьютере)
 load_dotenv()
 
-# Если мы на Streamlit Cloud, берем ключ из Secrets
 api_key = os.getenv("GROQ_API_KEY")
 if not api_key:
     try:
@@ -23,7 +21,7 @@ client = OpenAI(
 )
 
 
-# --- Схема ответа (что мы хотим получить от LLM) ---
+# ___схема ответа___
 class QueryFilters(BaseModel):
     section: Optional[Literal["А", "Б"]] = Field(None, description="Участок (А или Б)")
     machine: Optional[str] = Field(None, description="Название станка, например S-102")
@@ -32,12 +30,12 @@ class QueryFilters(BaseModel):
     top_n: Optional[int] = Field(None, description="Топ-N станков/участков")
 
 
-# --- Схема ответа (обновленная) ---
+# ___схема ответа+___
 class ParsedQuery(BaseModel):
     period_shifts: Optional[int] = Field(None, description="За последние сколько смен?")
     exact_date: Optional[str] = Field(None,
                                       description="Конкретная дата в формате YYYY-MM-DD, если пользователь просит за определенный день")
-    metrics: List[Literal["output", "plan", "defect_share", "downtime"]] = Field(default_factory=list,
+    metrics: List[Literal["output", "plan", "defect_share", "downtime"]] = Field(default_factory=lambda: ["plan", "defect_share", "downtime"],
                                                                                  description="Какие метрики запрошены")
     comparison: Optional[Literal["plan", "prev_week", "shifts"]] = Field(None, description="С чем сравнивать")
     group_by: Literal["shift", "section", "machine"] = Field(default="section", description="Уровень агрегации")
@@ -92,14 +90,14 @@ def parse_user_query(user_text: str) -> dict:
         raw_json = response.choices[0].message.content
         parsed = json.loads(raw_json)
 
-        # Валидация через Pydantic
+        # валидация
         validated = ParsedQuery(**parsed)
 
-        # Если метрики не указаны, ставим дефолтные
+        # деф метрики
         if not validated.metrics:
             validated.metrics = ["plan", "defect_share"]
 
-        # Если пользователь вообще ничего не указал (ни период, ни дату), ставим 5 смен по умолчанию
+        # деф период (5 смен)
         if not validated.period_shifts and not validated.exact_date:
             validated.period_shifts = 5
 
@@ -111,7 +109,7 @@ def parse_user_query(user_text: str) -> dict:
 
 
 if __name__ == "__main__":
-    # Тестируем на фразах из ТЗ
+    # тест по тз
     test_queries = [
         "Покажи, где выпуск сильно отстаёт от плана и какой там процент брака за последние 5 смен",
         "покажи только ночные смены",
