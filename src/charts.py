@@ -1,98 +1,106 @@
-import plotly.graph_objects as go
 import pandas as pd
+import plotly.graph_objects as go
 
 
-def create_shift_chart(chart_data):
-    """
-    График 1: План/Факт по сменам (столбчатая диаграмма).
-    chart_data: DataFrame с колонками ['date', 'shift', 'plan', 'output']
-    """
-    if chart_data.empty:
+def create_shift_chart(chart_data: pd.DataFrame):
+    """График 1: План/Факт по сменам (столбчатая диаграмма)."""
+    if chart_data is None or chart_data.empty:
         return None
 
+    # копия датафрейма чтобы не менять исходный
+    df = chart_data.copy()
     # формат даты 2026-12-12 в 12.12.2026
-    chart_data['date_str'] = pd.to_datetime(chart_data['date']).dt.strftime('%d.%m.%Y')
-    chart_data['label'] = chart_data['date_str'] + ' Смена ' + chart_data['shift'].astype(str)
+    df["date_str"] = pd.to_datetime(df["date"]).dt.strftime("%d.%m.%Y")
+    df["label"] = df["date_str"] + " Смена " + df["shift"].astype(str)
 
     fig = go.Figure()
 
     # столбцы для плана
-    fig.add_trace(go.Bar(
-        x=chart_data['label'],
-        y=chart_data['plan'],
-        name='План',
-        marker_color='lightgrey'
-    ))
+    fig.add_trace(
+        go.Bar(x=df["label"], y=df["plan"], name="План", marker_color="lightgrey")
+    )
 
     # столбцы для факта
-    fig.add_trace(go.Bar(
-        x=chart_data['label'],
-        y=chart_data['output'],
-        name='Факт',
-        marker_color='steelblue'
-    ))
+    fig.add_trace(
+        go.Bar(x=df["label"], y=df["output"], name="Факт", marker_color="steelblue")
+    )
 
     fig.update_layout(
         title="План / Факт по сменам",
-        barmode='group',  # столбцы рядом друг с другом
+        barmode="group",  # столбцы рядом друг с другом
         xaxis_title="Смена",
         yaxis_title="Выпуск (шт)",
-        template="plotly_white"
+        template="plotly_white",
     )
     return fig
 
 
-def create_hourly_chart(hourly_data, section_filter=None):
-    """
-    График 2: Выпуск по часам с зоной плана и маркерами простоев.
-    hourly_data: DataFrame с колонками ['date', 'shift', 'hour', 'plan', 'output', 'downtime_min']
-    """
-    if hourly_data.empty:
+def create_hourly_chart(hourly_data: pd.DataFrame, section_filter=None):
+    """График 2: Выпуск по часам с линией плана и маркерами простоев."""
+    if hourly_data is None or hourly_data.empty:
+        return None
+
+    df = hourly_data.copy()
+    # фильтрация по участку если передан
+    if section_filter and "section" in df.columns:
+        df = df[df["section"] == section_filter]
+    if df.empty:
         return None
 
     # создание временной метки
-    hourly_data['date_str'] = pd.to_datetime(hourly_data['date']).dt.strftime('%d.%m')
-    hourly_data['time_label'] = hourly_data['date_str'] + ' См.' + hourly_data['shift'].astype(str) + ' Ч.' + \
-                                hourly_data['hour'].astype(str)
+    df["date_str"] = pd.to_datetime(df["date"]).dt.strftime("%d.%m")
+    df["time_label"] = (
+        df["date_str"]
+        + " См."
+        + df["shift"].astype(str)
+        + " Ч."
+        + df["hour"].astype(str)
+    )
 
     fig = go.Figure()
 
     # 1 линия плана (серая пунктирная)
-    fig.add_trace(go.Scatter(
-        x=hourly_data['time_label'],
-        y=hourly_data['plan'],
-        mode='lines',
-        name='План',
-        line=dict(color='grey', width=1, dash='dash')
-    ))
+    fig.add_trace(
+        go.Scatter(
+            x=df["time_label"],
+            y=df["plan"],
+            mode="lines",
+            name="План",
+            line=dict(color="grey", width=1, dash="dash"),
+        )
+    )
 
     # 2 линия факта (синяя)
-    fig.add_trace(go.Scatter(
-        x=hourly_data['time_label'],
-        y=hourly_data['output'],
-        mode='lines+markers',
-        name='Факт',
-        line=dict(color='steelblue', width=2)
-    ))
+    fig.add_trace(
+        go.Scatter(
+            x=df["time_label"],
+            y=df["output"],
+            mode="lines+markers",
+            name="Факт",
+            line=dict(color="steelblue", width=2),
+        )
+    )
 
     # 3 маркеры простоев (красные точки)
-    downtimes = hourly_data[hourly_data['downtime_min'] > 0]
+    downtimes = df[df["downtime_min"] > 0]
     if not downtimes.empty:
-        fig.add_trace(go.Scatter(
-            x=downtimes['time_label'],
-            y=downtimes['output'],
-            mode='markers',
-            name='Простой',
-            marker=dict(color='red', size=10, symbol='x'),
-            text=downtimes['downtime_min'].apply(lambda m: f"Простой: {m} мин"),
-            hoverinfo='text'
-        ))
+        fig.add_trace(
+            go.Scatter(
+                x=downtimes["time_label"],
+                y=downtimes["output"],
+                mode="markers",
+                name="Простой",
+                marker=dict(color="red", size=10, symbol="x"),
+                text=downtimes["downtime_min"].apply(lambda m: f"Простой: {m} мин"),
+                hoverinfo="text",
+            )
+        )
 
     fig.update_layout(
         title="Динамика выпуска по часам (с отметками простоев)",
         xaxis_title="Время",
         yaxis_title="Выпуск (шт)",
         template="plotly_white",
-        xaxis=dict(showticklabels=False)
+        xaxis=dict(showticklabels=False),
     )
     return fig
